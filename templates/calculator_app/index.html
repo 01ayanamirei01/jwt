@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>JWT Калькулятор</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; }
+    .box { border: 1px solid #ccc; padding: 16px; margin-bottom: 16px; border-radius: 8px; }
+    input, select, button, textarea { margin: 6px 0; padding: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; }
+  </style>
+</head>
+<body>
+  <h1>JWT Калькулятор</h1>
+
+  <div class="box">
+    <h2>1. Получить JWT токены</h2>
+    <input id="username" placeholder="Логин">
+    <input id="password" type="password" placeholder="Пароль">
+    <button onclick="login()">Войти</button>
+    <pre id="tokens"></pre>
+  </div>
+
+  <div class="box">
+    <h2>2. Выполнить операцию</h2>
+    <input id="left_operand" type="number" step="0.01" placeholder="Левый операнд">
+    <select id="operator">
+      <option value="+">+</option>
+      <option value="-">-</option>
+      <option value="*">*</option>
+      <option value="/">/</option>
+    </select>
+    <input id="right_operand" type="number" step="0.01" placeholder="Правый операнд">
+    <button onclick="calculate()">Посчитать</button>
+    <pre id="result"></pre>
+  </div>
+
+  <div class="box">
+    <h2>3. История операций</h2>
+    <button onclick="loadHistory()">Обновить историю</button>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Пользователь</th>
+          <th>Левый</th>
+          <th>Оператор</th>
+          <th>Правый</th>
+          <th>Результат</th>
+          <th>Дата</th>
+        </tr>
+      </thead>
+      <tbody id="history_body"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let accessToken = "";
+
+    async function login() {
+      const response = await fetch("/api/token/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          username: document.getElementById("username").value,
+          password: document.getElementById("password").value,
+        })
+      });
+      const data = await response.json();
+      accessToken = data.access || "";
+      document.getElementById("tokens").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function calculate() {
+      const response = await fetch("/api/operations/calculate/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + accessToken,
+        },
+        body: JSON.stringify({
+          left_operand: document.getElementById("left_operand").value,
+          right_operand: document.getElementById("right_operand").value,
+          operator: document.getElementById("operator").value,
+        })
+      });
+      const data = await response.json();
+      document.getElementById("result").textContent = JSON.stringify(data, null, 2);
+      loadHistory();
+    }
+
+    async function loadHistory() {
+      const response = await fetch("/api/operations/", {
+        headers: {
+          "Authorization": "Bearer " + accessToken,
+        }
+      });
+      const data = await response.json();
+      const items = data.results || data;
+      const body = document.getElementById("history_body");
+      body.innerHTML = "";
+      items.forEach((item) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${item.id}</td>
+          <td>${item.username || item.user}</td>
+          <td>${item.left_operand}</td>
+          <td>${item.operator}</td>
+          <td>${item.right_operand}</td>
+          <td>${item.result}</td>
+          <td>${item.created_at}</td>
+        `;
+        body.appendChild(row);
+      });
+    }
+  </script>
+</body>
+</html>
